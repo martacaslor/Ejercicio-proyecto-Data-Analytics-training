@@ -1,0 +1,143 @@
+-- Crear base de datos (ejecutar fuera del archivo si ya estás dentro de customer_analysis)
+-- CREATE DATABASE customer_analysis;
+
+-- Esquema de la base de datos
+
+-- Tabla de clientes
+CREATE TABLE clients (
+    client_id SERIAL PRIMARY KEY,
+    client_name VARCHAR(100),
+    industry VARCHAR(100),
+    contact_info VARCHAR(255)
+);
+
+-- Tabla de interacciones
+CREATE TABLE interactions (
+    interaction_id SERIAL PRIMARY KEY,
+    client_id INTEGER REFERENCES clients(client_id),
+    date DATE,
+    interaction_type VARCHAR(100)
+);
+
+-- Tabla de ventas
+CREATE TABLE sales (
+    sale_id SERIAL PRIMARY KEY,
+    client_id INTEGER REFERENCES clients(client_id),
+    sale_amount DECIMAL(10,2),
+    sale_date DATE
+);
+
+
+-- Insertar datos en clients
+INSERT INTO clients (client_name, industry, contact_info) VALUES
+('Acme Corp', 'Technology', 'acme@example.com'),
+('Globex Inc', 'Finance', 'contact@globex.com'),
+('Soylent Ltd', 'Food', 'hello@soylent.com'),
+('Initech', 'Technology', 'support@initech.com'),
+('Umbrella Co', 'Pharmaceuticals', 'info@umbrella.com'),
+('Wayne Enterprises', 'Defense', 'wayne@enterprises.com'),
+('Stark Industries', 'Technology', 'tony@stark.com'),
+('Oscorp', 'Chemical', 'oscorp@chem.com'),
+('Cyberdyne Systems', 'AI', 'ai@cyberdyne.com'),
+('Wonka Industries', 'Food', 'factory@wonka.com');
+
+-- Insertar datos en interactions (30)
+INSERT INTO interactions (client_id, date, interaction_type) VALUES
+(1, '2025-01-10', 'Email'),
+(2, '2025-01-11', 'Call'),
+(3, '2025-01-12', 'Meeting'),
+(4, '2025-01-15', 'Call'),
+(5, '2025-01-16', 'Email'),
+(6, '2025-01-18', 'Meeting'),
+(7, '2025-01-20', 'Email'),
+(8, '2025-01-21', 'Call'),
+(9, '2025-01-22', 'Email'),
+(10, '2025-01-23', 'Meeting'),
+(1, '2025-02-01', 'Call'),
+(2, '2025-02-02', 'Meeting'),
+(3, '2025-02-03', 'Email'),
+(4, '2025-02-04', 'Call'),
+(5, '2025-02-05', 'Email'),
+(6, '2025-02-06', 'Meeting'),
+(7, '2025-02-07', 'Call'),
+(8, '2025-02-08', 'Email'),
+(9, '2025-02-09', 'Meeting'),
+(10, '2025-02-10', 'Call'),
+(1, '2025-03-01', 'Email'),
+(2, '2025-03-02', 'Meeting'),
+(3, '2025-03-03', 'Call'),
+(4, '2025-03-04', 'Email'),
+(5, '2025-03-05', 'Meeting'),
+(6, '2025-03-06', 'Call'),
+(7, '2025-03-07', 'Email'),
+(8, '2025-03-08', 'Meeting'),
+(9, '2025-03-09', 'Call'),
+(10, '2025-03-10', 'Email');
+
+-- Insertar datos en sales (15)
+INSERT INTO sales (client_id, sale_amount, sale_date) VALUES
+(1, 12000.00, '2025-01-15'),
+(2, 15000.00, '2025-01-20'),
+(3, 9000.00,  '2025-01-25'),
+(4, 10000.00, '2025-02-01'),
+(5, 11000.00, '2025-02-05'),
+(6, 9500.00,  '2025-02-10'),
+(7, 13000.00, '2025-02-15'),
+(8, 8000.00,  '2025-03-01'),
+(9, 12500.00, '2025-03-05'),
+(10, 14000.00,'2025-03-10'),
+(1, 11500.00, '2025-03-12'),
+(2, 12200.00, '2025-03-15'),
+(3, 8500.00,  '2025-03-20'),
+(4, 13500.00, '2025-03-25'),
+(5, 9800.00,  '2025-03-30');
+
+
+-- 1. Cantidad total de interacciones por cliente
+SELECT c.client_name, COUNT(i.interaction_id) AS total_interactions
+FROM clients c
+LEFT JOIN interactions i ON c.client_id = i.client_id
+GROUP BY c.client_name
+ORDER BY total_interactions DESC;
+
+-- 2. Total de ventas por cliente y por industria
+SELECT c.client_name, c.industry, SUM(s.sale_amount) AS total_sales
+FROM clients c
+JOIN sales s ON c.client_id = s.client_id
+GROUP BY c.client_name, c.industry
+ORDER BY total_sales DESC;
+
+-- 3. Todas las interacciones y ventas de un cliente específico (ej. client_id = 1)
+-- Puedes cambiar el ID por otro cliente
+SELECT *
+FROM interactions
+WHERE client_id = 1;
+
+SELECT *
+FROM sales
+WHERE client_id = 1;
+
+-- 4. Promedio mensual de ventas y comparación con el mes anterior
+SELECT
+  DATE_TRUNC('month', sale_date) AS month,
+  ROUND(AVG(sale_amount), 2) AS avg_monthly_sales,
+  ROUND(LAG(AVG(sale_amount)) OVER (ORDER BY DATE_TRUNC('month', sale_date)), 2) AS prev_month_avg,
+  ROUND(
+    AVG(sale_amount) - LAG(AVG(sale_amount)) OVER (ORDER BY DATE_TRUNC('month', sale_date)), 2
+  ) AS difference
+FROM sales
+GROUP BY month
+ORDER BY month;
+
+-- 5. JOIN: resumen completo de actividad del cliente
+SELECT
+  c.client_name,
+  c.industry,
+  COUNT(DISTINCT i.interaction_id) AS num_interactions,
+  COUNT(DISTINCT s.sale_id) AS num_sales,
+  SUM(s.sale_amount) AS total_sales
+FROM clients c
+LEFT JOIN interactions i ON c.client_id = i.client_id
+LEFT JOIN sales s ON c.client_id = s.client_id
+GROUP BY c.client_name, c.industry
+ORDER BY total_sales DESC NULLS LAST;
